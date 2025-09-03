@@ -1,0 +1,254 @@
+{
+    "name": "Discord AI Chatbot",
+    "nodes": [
+      {
+        "parameters": {
+          "promptType": "define",
+          "text": "=can you process this string \"{{ $json.message.content }}\"? Ignore the '!bot ' and answer the question next to it. Send me an answer with nothing but the answer",
+          "options": {}
+        },
+        "id": "41174c8a-6ac8-42bd-900e-ca15196600c5",
+        "name": "Agent",
+        "type": "@n8n/n8n-nodes-langchain.agent",
+        "typeVersion": 1.7,
+        "position": [592, 32],
+        "notesInFlow": false
+      },
+      {
+        "parameters": {
+          "options": {}
+        },
+        "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+        "typeVersion": 1,
+        "position": [592, 224],
+        "id": "f389dbad-a074-4df6-91cc-5db405680922",
+        "name": "Google Gemini Chat Model"
+      },
+      {
+        "parameters": {
+          "resource": "message",
+          "content": "={{ $json.output }}",
+          "options": {}
+        },
+        "type": "n8n-nodes-base.discord",
+        "typeVersion": 2,
+        "position": [1392, 160],
+        "id": "569e46a8-e083-4c7a-8fa2-289c1cff2de8",
+        "name": "Send a message"
+      },
+      {
+        "parameters": {
+          "options": {}
+        },
+        "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+        "typeVersion": 1.1,
+        "position": [320, -208],
+        "id": "2572280d-b74e-4474-a3f5-4b368e4d153b",
+        "name": "When chat message received"
+      },
+      {
+        "parameters": {
+          "event": "messageCreate",
+          "pattern": "startsWith",
+          "value": "!bot",
+          "additionalFields": {}
+        },
+        "type": "n8n-nodes-discord-dnd.discordTriggerDnd",
+        "typeVersion": 1,
+        "position": [320, 32],
+        "id": "c3da3f99-1fa9-4fae-90ee-888a75300d29",
+        "name": "Discord Trigger DND"
+      },
+      {
+        "parameters": {
+          "sessionIdType": "customKey",
+          "sessionKey": "anything",
+          "contextWindowLength": 50
+        },
+        "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+        "typeVersion": 1.3,
+        "position": [720, 224],
+        "id": "2ea35689-da6e-4bff-9eee-6d1ce43b8a8d",
+        "name": "Simple Memory"
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            },
+            "conditions": [
+              {
+                "id": "f8f5c953-a7e9-4ada-99ef-d2a39f0ad78e",
+                "leftValue": "={{ $json.outputLength}}",
+                "rightValue": 2000,
+                "operator": {
+                  "type": "number",
+                  "operation": "gte"
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        },
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.2,
+        "position": [1184, 32],
+        "id": "370d2983-e502-49e7-bb9f-46bb7abe65b2",
+        "name": "If"
+      },
+      {
+        "parameters": {
+          "assignments": {
+            "assignments": [
+              {
+                "id": "3ecf9fa1-0846-4215-991c-ab2b410382c1",
+                "name": "outputLength",
+                "value": "={{ $json[\"output\"].length }}",
+                "type": "number"
+              }
+            ]
+          },
+          "includeOtherFields": true,
+          "options": {}
+        },
+        "type": "n8n-nodes-base.set",
+        "typeVersion": 3.4,
+        "position": [992, 32],
+        "id": "88813112-67e5-4c40-8d1e-7cc57e24ec48",
+        "name": "Count Output String Length"
+      },
+      {
+        "parameters": {
+          "jsCode": "function checkDivider(string) {\n  if(string.includes('\\n\\n')) return '\\n\\n'\n  else if(string.includes('\\n')) return '\\n'\n  else return ' '\n}\n\nconst agentOutput = $('Agent').first().json.output\nlet sectionCount = ($input.first().json.outputLength / 2000) + 10 // 10 for buffer\nlet slice2000Words = agentOutput.substring(0, 2000)\nlet output = []\nlet lastIndex = 0\nlet sliceIndex = 0\n\nfor (let i = 0; i < sectionCount; i++) {\n  let divider = checkDivider(slice2000Words)\n  lastIndex = slice2000Words.lastIndexOf(divider)\n  \n  if (lastIndex === -1) lastIndex = slice2000Words.length\n\n  let outputPartial = agentOutput.substring(sliceIndex, sliceIndex + lastIndex)\n  output.push(outputPartial)\n  sliceIndex = sliceIndex + lastIndex;\n\n  if (sliceIndex >= agentOutput.length) break\n\n  slice2000Words = agentOutput.substring(sliceIndex, sliceIndex + 2000)\n}\n\noutput = output.filter(partialOutput => partialOutput.length > 0)\n\nreturn output.map(partialOutput => ({\n  \"output\": partialOutput\n}));"
+        },
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [1392, -80],
+        "id": "391aacb2-8a1c-4d33-a7dd-c0c61ba0a496",
+        "name": "Code"
+      },
+      {
+        "parameters": {
+          "resource": "message",
+          "content": "={{ $json.output }}",
+          "options": {}
+        },
+        "type": "n8n-nodes-base.discord",
+        "typeVersion": 2,
+        "position": [1552, -80],
+        "id": "364cc274-f783-4f87-b66c-8a959eec4068",
+        "name": "Send messages"
+      }
+    ],
+    "connections": {
+      "Google Gemini Chat Model": {
+        "ai_languageModel": [
+          [
+            {
+              "node": "Agent",
+              "type": "ai_languageModel",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Agent": {
+        "main": [
+          [
+            {
+              "node": "Count Output String Length",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "When chat message received": {
+        "main": [
+          [
+            {
+              "node": "Agent",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Discord Trigger DND": {
+        "main": [
+          [
+            {
+              "node": "Agent",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Simple Memory": {
+        "ai_memory": [
+          [
+            {
+              "node": "Agent",
+              "type": "ai_memory",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "If": {
+        "main": [
+          [
+            {
+              "node": "Code",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Send a message",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Count Output String Length": {
+        "main": [
+          [
+            {
+              "node": "If",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Code": {
+        "main": [
+          [
+            {
+              "node": "Send messages",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "active": false,
+    "settings": {
+      "executionOrder": "v1"
+    },
+    "versionId": "",
+    "meta": {},
+    "id": "",
+    "tags": []
+  }
+  
